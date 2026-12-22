@@ -56,7 +56,14 @@ export default function Songs() {
     () =>
       albums.albums.map((album: Album) => ({
         album,
-        songs: songs.songs.filter((s: Song) => s.albumId === album.id),
+        songs: songs.songs
+          .map((song: Song, index: number) => ({ song, index }))
+          .filter(({ song }) => song.albumId === album.id)
+          .sort(
+            (a, b) =>
+              (a.song.trackOrder ?? a.index) - (b.song.trackOrder ?? b.index),
+          )
+          .map(({ song }) => song),
       })),
     [albums, songs],
   );
@@ -394,6 +401,44 @@ export default function Songs() {
     });
   }
 
+  function reorderAlbumTracks(albumId: string, songIds: string[]) {
+    const orderById = new Map(songIds.map((id, index) => [id, index]));
+    setSongs((prev: { songs: Song[] }) => {
+      const updated = {
+        ...prev,
+        songs: prev.songs.map((song) => {
+          const trackOrder = orderById.get(song.id);
+          return song.albumId === albumId && trackOrder !== undefined
+            ? { ...song, trackOrder }
+            : song;
+        }),
+      };
+      localStorage.setItem("songs", JSON.stringify(updated));
+      return updated;
+    });
+  }
+
+  function reorderSections(songId: string, fromIndex: number, toIndex: number) {
+    setSongs((prev: { songs: Song[] }) => {
+      const updated = {
+        ...prev,
+        songs: prev.songs.map((song) => {
+          if (song.id !== songId || !Array.isArray(song.sections)) return song;
+          const sections = [...song.sections];
+          const [moved] = sections.splice(fromIndex, 1);
+          if (!moved) return song;
+          sections.splice(Math.max(0, Math.min(toIndex, sections.length)), 0, moved);
+          return {
+            ...song,
+            sections: sections.map((section, index) => ({ ...section, order: index })),
+          };
+        }),
+      };
+      localStorage.setItem("songs", JSON.stringify(updated));
+      return updated;
+    });
+  }
+
   const selectedAlbum =
     selected?.type === "album"
       ? albums.albums.find((album) => album.id === selected.id)
@@ -467,6 +512,8 @@ export default function Songs() {
             onDeleteSong={openDeleteSong}
             onEditSection={openUpdateSection}
             onDeleteSection={openDeleteSection}
+            onReorderAlbumTracks={reorderAlbumTracks}
+            onReorderSections={reorderSections}
           />
         </div>
       </div>

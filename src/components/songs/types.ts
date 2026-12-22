@@ -19,6 +19,9 @@ export type Song = {
   tempo: string;
   isFinished: boolean | null;
   albumId: string | null;
+  // Older saved songs will not have this value. In that case their saved array
+  // position is used until the album is reordered.
+  trackOrder?: number;
   sections: Section[];
 };
 
